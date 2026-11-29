@@ -6,6 +6,18 @@ using UnityEngine.UI;
 
 public class BattleManager : MonoBehaviour
 {
+    [Header("Fighter Names")]
+    [SerializeField] private string playerName = "VORIX";
+    [SerializeField] private string opponentName = "BRAXO";
+
+    [SerializeField] private RectTransform playerHealthBar;
+    [SerializeField] private RectTransform opponentHealthBar;
+
+    [SerializeField] private TMP_FontAsset fighterNameFont;
+    [SerializeField] private float fighterNameSize = 36f;
+    [SerializeField] private float fighterNameHeight = 40f;
+    [SerializeField] private float fighterNameSpacing = 4f;
+
     [Header("Fighters")]
     [SerializeField] private FighterHealth player;
     [SerializeField] private FighterHealth opponent;
@@ -41,8 +53,68 @@ public class BattleManager : MonoBehaviour
             enabled = false;
             return;
         }
-
         CreateControlButton();
+        CreateFighterNames();
+    }
+
+    private void CreateFighterNames()
+    {
+        CreateFighterName(
+            playerHealthBar,
+            playerName,
+            TextAlignmentOptions.MidlineLeft
+        );
+
+        CreateFighterName(
+            opponentHealthBar,
+            opponentName,
+            TextAlignmentOptions.MidlineRight
+        );
+    }
+
+    private void CreateFighterName(
+        RectTransform healthBar,
+        string fighterName,
+        TextAlignmentOptions alignment)
+    {
+        if (healthBar == null)
+            return;
+
+        GameObject textObject = new GameObject(
+            "FighterName",
+            typeof(RectTransform),
+            typeof(TextMeshProUGUI)
+        );
+
+        textObject.transform.SetParent(healthBar, false);
+
+        TMP_Text label = textObject.GetComponent<TMP_Text>();
+
+        if (fighterNameFont != null)
+            label.font = fighterNameFont;
+
+        label.text = fighterName;
+        label.color = Color.white;
+        label.fontStyle = FontStyles.Bold | FontStyles.Italic;
+        label.alignment = alignment;
+
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 12f;
+        label.fontSizeMax = fighterNameSize;
+
+        label.raycastTarget = false;
+
+        RectTransform rect = label.rectTransform;
+
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0.5f, 0f);
+
+        rect.sizeDelta = new Vector2(0f, fighterNameHeight);
+        rect.anchoredPosition = new Vector2(
+            0f,
+            fighterNameSpacing
+        );
     }
 
     private void CreateControlButton()

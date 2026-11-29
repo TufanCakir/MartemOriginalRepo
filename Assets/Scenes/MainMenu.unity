@@ -1038,7 +1038,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bba31a814a76c4c60b78ab1159b29dcb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
-  legacyButtonsContainer: {fileID: 0}
+  legacyButtonsContainer: {fileID: 809483595}
   modeScene: ModeSelection
   battleScene: Game
   fightersScene: Fighters
@@ -1058,7 +1058,7 @@ MonoBehaviour:
   showDividers: 1
   dividerColor: {r: 0.23529412, g: 0.23529412, b: 0.25490198, a: 1}
   dividerHeight: 1
-  showArrow: 1
+  showArrow: 0
   animateArrow: 1
   arrowSize: 24
   arrowInset: 20
@@ -1250,7 +1250,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &809483596
 RectTransform:
   m_ObjectHideFlags: 0

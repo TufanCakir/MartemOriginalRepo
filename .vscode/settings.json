@@ -67,6 +67,6 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "Martem-Unity.slnx",
+    "dotnet.defaultSolution": "Martem-BackupTest.slnx",
     "dotnet.enableWorkspaceBasedDevelopment": false
 }

@@ -13,10 +13,13 @@ public class ModeSelectionController : MonoBehaviour
     [SerializeField] private string backButtonTitle = "BACK";
 
     [SerializeField, Min(20f)]
-    private float backButtonHeight = 48f;
+    private float backButtonHeight = 80f;
 
     [SerializeField, Min(0f)]
     private float backButtonSpacing = 16f;
+
+    [SerializeField, Min(12f)]
+    private float backButtonFontSize = 42f;
 
     private Button backButton;
 
@@ -192,30 +195,30 @@ public class ModeSelectionController : MonoBehaviour
 
         if (label != null)
         {
+            label.fontStyle = FontStyles.Bold | FontStyles.Italic;
             label.text = backButtonTitle;
             label.color = Color.white;
         }
 
         // Appearance
 
-        backButton.transition = Selectable.Transition.None;
-        if (backButton.targetGraphic is Image backImage)
-            backImage.color = Color.clear;
+        if (label != null)
+        {
+            MenuUI.ConfigureTextButton(
+                backButton,
+                label,
+                selectedTextColor
+            );
+
+            label.enableAutoSizing = false;
+            label.fontSize = backButtonFontSize;
+            label.alignment = TextAlignmentOptions.Center;
+            label.margin = Vector4.zero;
+        }
 
         // Layout
 
-        LayoutElement element =
-            backButton.GetComponent<LayoutElement>();
-
-        if (element == null)
-        {
-            element = backButton.gameObject
-                .AddComponent<LayoutElement>();
-        }
-
-        element.minHeight = backButtonHeight;
-        element.preferredHeight = backButtonHeight;
-        element.flexibleHeight = 0f;
+        MenuUI.SetFixedHeight(backButton.gameObject, backButtonHeight);
 
         // Spacer
 
@@ -230,12 +233,7 @@ public class ModeSelectionController : MonoBehaviour
             false
         );
 
-        LayoutElement spacerLayout =
-            spacer.GetComponent<LayoutElement>();
-
-        spacerLayout.minHeight = backButtonSpacing;
-        spacerLayout.preferredHeight = backButtonSpacing;
-        spacerLayout.flexibleHeight = 0f;
+        MenuUI.SetFixedHeight(spacer, backButtonSpacing);
 
         // Position
 
@@ -422,33 +420,7 @@ public class ModeSelectionController : MonoBehaviour
 
     private void ConfigureLayout()
     {
-        VerticalLayoutGroup layout =
-            buttonContainer.GetComponent<VerticalLayoutGroup>();
-
-        if (layout == null)
-        {
-            layout = buttonContainer.gameObject
-                .AddComponent<VerticalLayoutGroup>();
-        }
-
-        layout.spacing = buttonSpacing;
-
-        layout.padding = new RectOffset(
-            Mathf.RoundToInt(horizontalPadding),
-            Mathf.RoundToInt(horizontalPadding),
-            0,
-            0
-        );
-
-        layout.childAlignment =
-            TextAnchor.UpperCenter;
-
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-
-        layout.childForceExpandWidth = true;
-        layout.childForceExpandHeight = false;
-        layout.reverseArrangement = false;
+        MenuUI.ConfigureVerticalLayout(buttonContainer, buttonSpacing, horizontalPadding);
 
         int siblingIndex = 0;
 
@@ -475,49 +447,13 @@ public class ModeSelectionController : MonoBehaviour
 
     private void ConfigureButtonSize(Button button)
     {
-        LayoutElement element =
-            button.GetComponent<LayoutElement>();
-
-        if (element == null)
-        {
-            element = button.gameObject
-                .AddComponent<LayoutElement>();
-        }
-
-        element.minHeight = buttonHeight;
-        element.preferredHeight = buttonHeight;
-        element.flexibleHeight = 0f;
+        MenuUI.SetFixedHeight(button.gameObject, buttonHeight);
     }
 
     private void CreateDivider(int siblingIndex)
     {
-        GameObject divider = new GameObject(
-            "ModeDivider",
-            typeof(RectTransform),
-            typeof(Image),
-            typeof(LayoutElement)
-        );
-
-        divider.transform.SetParent(
-            buttonContainer,
-            false
-        );
-
-        divider.transform.SetSiblingIndex(
-            siblingIndex
-        );
-
-        Image image = divider.GetComponent<Image>();
-
-        image.color = dividerColor;
-        image.raycastTarget = false;
-
-        LayoutElement element =
-            divider.GetComponent<LayoutElement>();
-
-        element.minHeight = dividerHeight;
-        element.preferredHeight = dividerHeight;
-        element.flexibleHeight = 0f;
+        GameObject divider = MenuUI.CreateDivider(buttonContainer, "ModeDivider", dividerColor, dividerHeight);
+        divider.transform.SetSiblingIndex(siblingIndex);
     }
 
     private void CreateScreenLayout()
@@ -575,7 +511,7 @@ public class ModeSelectionController : MonoBehaviour
         previewText.fontSizeMin = 12f;
         previewText.fontSizeMax = 36f;
         previewText.raycastTarget = false;
-        SetAnchors(previewText.rectTransform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f));
+        MenuUI.SetAnchors(previewText.rectTransform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f));
 
         if (statusText == null)
         {
@@ -598,49 +534,60 @@ public class ModeSelectionController : MonoBehaviour
         RefreshScreenLayout();
     }
 
-    private static void SetAnchors(RectTransform rect, Vector2 min, Vector2 max)
-    {
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-    }
-
     private void RefreshScreenLayout()
     {
         if (canvasRect == null)
             return;
 
         lastCanvasSize = canvasRect.rect.size;
-        SetAnchors(titleRect, new Vector2(0.05f, 0.88f), new Vector2(0.72f, 0.97f));
+        MenuUI.SetAnchors(titleRect, new Vector2(0.05f, 0.88f), new Vector2(0.72f, 0.97f));
         if (logoRect != null)
-            SetAnchors(logoRect, new Vector2(0.76f, 0.88f), new Vector2(0.95f, 0.97f));
+            MenuUI.SetAnchors(logoRect, new Vector2(0.76f, 0.88f), new Vector2(0.95f, 0.97f));
         bool landscape = lastCanvasSize.x > lastCanvasSize.y;
-        SetAnchors(buttonContainer, new Vector2(0.05f, 0.25f),
+        MenuUI.SetAnchors(buttonContainer, new Vector2(0.05f, 0.25f),
             new Vector2(landscape ? 0.59f : 0.95f, 0.85f));
-        SetAnchors(descriptionPanel, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.21f));
+        MenuUI.SetAnchors(descriptionPanel, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.21f));
         previewPanel.gameObject.SetActive(landscape);
-        SetAnchors(previewPanel, new Vector2(0.63f, 0.37f), new Vector2(0.95f, 0.78f));
+        MenuUI.SetAnchors(previewPanel, new Vector2(0.63f, 0.37f), new Vector2(0.95f, 0.78f));
 
         float available = lastCanvasSize.y * 0.60f;
-        int dividerCount = showDividers ? Mathf.Max(0, modeButtons.Count - 1) : 0;
-        float extras = dividerCount * dividerHeight + (backButton != null ? backButtonSpacing : 0f) +
+
+        int dividerCount = showDividers
+            ? Mathf.Max(0, modeButtons.Count - 1)
+            : 0;
+
+        float extras =
+            dividerCount * dividerHeight +
+            (backButton != null
+                ? backButtonSpacing + backButtonHeight
+                : 0f) +
             (modeButtons.Count + dividerCount) * buttonSpacing;
-        float rowHeight = Mathf.Max(1f, (available - extras) /
-            Mathf.Max(1, modeButtons.Count + (backButton != null ? 1 : 0)));
+
+        float rowHeight = Mathf.Max(
+            1f,
+            (available - extras) /
+            Mathf.Max(1, modeButtons.Count)
+        );
+
         foreach (ModeButton entry in modeButtons)
         {
-            LayoutElement element = entry.button.GetComponent<LayoutElement>();
-            element.minHeight = rowHeight;
-            element.preferredHeight = rowHeight;
+            MenuUI.SetFixedHeight(
+                entry.button.gameObject,
+                rowHeight
+            );
         }
+
         if (backButton != null)
         {
-            LayoutElement element = backButton.GetComponent<LayoutElement>();
-            element.minHeight = rowHeight;
-            element.preferredHeight = rowHeight;
+            MenuUI.SetFixedHeight(
+                backButton.gameObject,
+                backButtonHeight
+            );
         }
-        LayoutRebuilder.ForceRebuildLayoutImmediate(buttonContainer);
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(
+            buttonContainer
+            );
     }
 
     // MARK: - Selection

@@ -18,7 +18,7 @@ public class ResultScreen : MonoBehaviour
             return;
         }
 
-        TMP_Text existingText = canvas.GetComponentInChildren<TMP_Text>();
+        TMP_Text existingText = canvas.GetComponentInChildren<TMP_Text>(true);
         TMP_FontAsset font = existingText != null ? existingText.font : TMP_Settings.defaultFontAsset;
         if (font == null)
         {
@@ -28,8 +28,8 @@ public class ResultScreen : MonoBehaviour
 
         GameObject panel = new GameObject("ResultPanel", typeof(RectTransform), typeof(Image));
         panel.transform.SetParent(canvas.transform, false);
-        Stretch(panel.GetComponent<RectTransform>(), Vector2.zero, Vector2.one);
-        panel.GetComponent<Image>().color = new Color32(10, 13, 20, 250);
+        MenuUI.SetAnchors(panel.GetComponent<RectTransform>(), Vector2.zero, Vector2.one);
+        panel.GetComponent<Image>().color = new Color32(10, 13, 20, 255);
 
         TMP_Text title = CreateText(panel.transform, "ResultTitle", font);
         title.text = resultTitle;
@@ -38,7 +38,7 @@ public class ResultScreen : MonoBehaviour
             ? new Color32(255, 190, 45, 255)
             : new Color32(240, 75, 75, 255);
         title.fontSizeMax = 120f;
-        Stretch(title.rectTransform, new Vector2(0.08f, 0.58f), new Vector2(0.92f, 0.76f));
+        MenuUI.SetAnchors(title.rectTransform, new Vector2(0.08f, 0.58f), new Vector2(0.92f, 0.76f));
 
         CreateButton(panel.transform, font, "PLAY AGAIN", new Vector2(0.2f, 0.40f),
             new Vector2(0.8f, 0.48f), battleScene);
@@ -51,15 +51,16 @@ public class ResultScreen : MonoBehaviour
     {
         GameObject buttonObject = new GameObject(title, typeof(RectTransform), typeof(Image), typeof(Button));
         buttonObject.transform.SetParent(parent, false);
-        Stretch(buttonObject.GetComponent<RectTransform>(), min, max);
-        buttonObject.GetComponent<Image>().color = new Color32(55, 62, 75, 255);
-        buttonObject.GetComponent<Button>().onClick.AddListener(() => LoadScene(sceneName));
+        MenuUI.SetAnchors(buttonObject.GetComponent<RectTransform>(), min, max);
+        Button button = buttonObject.GetComponent<Button>();
+        button.onClick.AddListener(() => LoadScene(sceneName));
 
         TMP_Text label = CreateText(buttonObject.transform, "Label", font);
         label.text = title;
-        label.fontStyle = FontStyles.Bold;
+        label.fontStyle = FontStyles.Bold | FontStyles.Italic;
         label.fontSizeMax = 48f;
-        Stretch(label.rectTransform, Vector2.zero, Vector2.one);
+        MenuUI.SetAnchors(label.rectTransform, Vector2.zero, Vector2.one);
+        MenuUI.ConfigureTextButton(button, label, new Color32(255, 164, 24, 255));
     }
 
     private TMP_Text CreateText(Transform parent, string objectName, TMP_FontAsset font)
@@ -73,14 +74,6 @@ public class ResultScreen : MonoBehaviour
         text.fontSizeMin = 12f;
         text.raycastTarget = false;
         return text;
-    }
-
-    private static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
-    {
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
     }
 
     private void LoadScene(string sceneName)

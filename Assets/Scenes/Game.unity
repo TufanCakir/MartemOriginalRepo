@@ -407,6 +407,76 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 232785024}
   m_CullTransparentMesh: 1
+--- !u!1 &323254239
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 323254241}
+  - component: {fileID: 323254240}
+  m_Layer: 0
+  m_Name: ArenaController
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &323254240
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 323254239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1b16522994cd4366a3d9d9269e390ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArenaController
+  planeRenderer: {fileID: 1705990570}
+  arenas:
+  - mode: 6
+    planeMaterial: {fileID: 2100000, guid: 298ae1024ea8a40d39eeea599fb26cf6, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: 0c7ec2f23f9be45029f0390f35c8635d, type: 2}
+  - mode: 3
+    planeMaterial: {fileID: 2100000, guid: 54370de9c72a145c99c450d004c15233, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: b3210280ede5640499588eb9b6895090, type: 2}
+  - mode: 5
+    planeMaterial: {fileID: 2100000, guid: 94cac4e56f24f40799442f678412e6aa, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: a83cd6f23a1cc4fb38a195190a2241ea, type: 2}
+  - mode: 2
+    planeMaterial: {fileID: 2100000, guid: 099c0d6dc9cf64374b7f3b92801d856b, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: 8cefada143df14ff7b307a37ae00d21c, type: 2}
+  - mode: 4
+    planeMaterial: {fileID: 2100000, guid: 1b2e0d2f6509e4c5f9612fbd9106dd58, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: 9e643c05f3e33424b94144d7a761c34d, type: 2}
+  - mode: 7
+    planeMaterial: {fileID: 2100000, guid: 40e2ef6501acd4039843abdc4512ae57, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: 76bbb9de0274841b0a9cd0d404dbc68c, type: 2}
+  - mode: 1
+    planeMaterial: {fileID: 2100000, guid: 3f076d8e504dc4c40a3b5acbe978aac1, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: a750895e1b5c94bdaabf05ac4da54370, type: 2}
+  - mode: 0
+    planeMaterial: {fileID: 2100000, guid: 366f4ce47e1334a9c94a6db9ba72b94f, type: 2}
+    skyboxMaterial: {fileID: 2100000, guid: 430968e63ffa44a61838574581606fe5, type: 2}
+--- !u!4 &323254241
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 323254239}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 2.10633, y: 0.04101, z: -2.86459}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -1045,7 +1115,23 @@ MonoBehaviour:
   - attackName: Mma Kick-2
     animationIndex: 1
     damage: 15
-    range: 1.4
+    range: 1.2
+  - attackName: Mma Kick-3
+    animationIndex: 2
+    damage: 20
+    range: 1.2
+  - attackName: Mma Kick-4
+    animationIndex: 3
+    damage: 25
+    range: 1.2
+  - attackName: Mma Kick-5
+    animationIndex: 4
+    damage: 30
+    range: 1.2
+  - attackName: Mma Kick-6
+    animationIndex: 5
+    damage: 35
+    range: 1.2
   maxBufferedAttacks: 2
   attackBufferDuration: 0.75
   useScreenInput: 1
@@ -1308,7 +1394,23 @@ MonoBehaviour:
   - attackName: Mma Kick-2
     animationIndex: 1
     damage: 15
-    range: 1.4
+    range: 1.2
+  - attackName: Mma Kick-3
+    animationIndex: 2
+    damage: 20
+    range: 1.2
+  - attackName: Mma Kick-4
+    animationIndex: 3
+    damage: 25
+    range: 1.2
+  - attackName: Mma Kick-5
+    animationIndex: 4
+    damage: 30
+    range: 1.2
+  - attackName: Mma Kick-6
+    animationIndex: 5
+    damage: 35
+    range: 1.2
   maxBufferedAttacks: 2
   attackBufferDuration: 0.75
   useScreenInput: 0
@@ -1620,6 +1722,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 298196a6926f341b5a998b505c10a7b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleManager
+  playerName: VORIX
+  opponentName: BRAXO
+  playerHealthBar: {fileID: 932235818}
+  opponentHealthBar: {fileID: 171893855}
+  fighterNameFont: {fileID: 0}
+  fighterNameSize: 36
+  fighterNameHeight: 40
+  fighterNameSpacing: 4
   player: {fileID: 547131209}
   opponent: {fileID: 1296018278}
   battleCanvas: {fileID: 495928115}
@@ -1751,7 +1861,7 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -1895,3 +2005,4 @@ SceneRoots:
   - {fileID: 495928116}
   - {fileID: 439152920}
   - {fileID: 1575225782}
+  - {fileID: 323254241}

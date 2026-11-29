@@ -6,6 +6,23 @@ using System.Collections.Generic;
 
 public class MainMenuController : MonoBehaviour
 {
+    [Header("Back Button")]
+    [SerializeField] private bool showBackButton = true;
+
+    [SerializeField] private string startScene = "Start";
+    [SerializeField] private string backButtonTitle = "BACK";
+
+    [SerializeField, Min(20f)]
+    private float backButtonHeight = 80f;
+
+    [SerializeField, Min(12f)]
+    private float backButtonFontSize = 42f;
+
+    [SerializeField, Min(0f)]
+    private float backButtonSpacing = 16f;
+
+    private Button backButton;
+
     [SerializeField] private GameObject legacyButtonsContainer;
     [Header("Scenes")]
     [SerializeField] private string modeScene = "ModeSelection";
@@ -99,7 +116,7 @@ public class MainMenuController : MonoBehaviour
     {
         if (buttonContainer == null)
         {
-            Canvas canvas = FindFirstObjectByType<Canvas>();
+            Canvas canvas = FindAnyObjectByType<Canvas>();
 
             if (canvas == null)
             {
@@ -130,16 +147,86 @@ public class MainMenuController : MonoBehaviour
             buttonContainer.offsetMax = Vector2.zero;
         }
 
-        if (legacyButtonsContainer != null)
+        if (legacyButtonsContainer != null &&
+            !buttonContainer.IsChildOf(legacyButtonsContainer.transform) &&
+            buttonContainer.gameObject != legacyButtonsContainer)
         {
             legacyButtonsContainer.SetActive(false);
         }
 
         ConfigureLayout();
         CreateMenu();
+        CreateBackButton();
         RefreshLayout();
         UpdateStatus();
     }
+
+    private void CreateBackButton()
+    {
+        if (!showBackButton)
+            return;
+
+        GameObject spacer = new GameObject(
+            "BackButtonSpacer",
+            typeof(RectTransform),
+            typeof(LayoutElement)
+        );
+
+        spacer.transform.SetParent(buttonContainer, false);
+
+        MenuUI.SetFixedHeight(spacer, backButtonSpacing);
+
+        GameObject buttonObject = new GameObject(
+            "BackButton",
+            typeof(RectTransform),
+            typeof(Image),
+            typeof(Button),
+            typeof(LayoutElement)
+        );
+
+        buttonObject.transform.SetParent(
+            buttonContainer,
+            false
+        );
+
+        backButton = buttonObject.GetComponent<Button>();
+
+        Image background = buttonObject.GetComponent<Image>();
+        background.color = Color.clear;
+        background.raycastTarget = true;
+
+        backButton.targetGraphic = background;
+
+        TMP_Text label = CreateLabel(
+            buttonObject.transform,
+            backButtonTitle
+        );
+
+        MenuUI.ConfigureTextButton(
+            backButton,
+            label,
+            selectedTextColor
+        );
+
+        label.enableAutoSizing = false;
+        label.fontSize = backButtonFontSize;
+        label.alignment = TextAlignmentOptions.Center;
+        label.margin = Vector4.zero;
+
+        MenuUI.SetAnchors(
+            label.rectTransform,
+            Vector2.zero,
+            Vector2.one
+        );
+
+        MenuUI.SetFixedHeight(
+            buttonObject,
+            backButtonHeight
+        );
+
+        backButton.onClick.AddListener(Back);
+    }
+
 
     // MARK: - Menu
 
@@ -214,12 +301,7 @@ public class MainMenuController : MonoBehaviour
         button.transition =
             Selectable.Transition.None;
 
-        LayoutElement layout =
-            buttonObject.GetComponent<LayoutElement>();
-
-        layout.minHeight = buttonHeight;
-        layout.preferredHeight = buttonHeight;
-        layout.flexibleHeight = 0f;
+        LayoutElement layout = MenuUI.SetFixedHeight(buttonObject, buttonHeight);
 
         TMP_Text label = CreateLabel(
             buttonObject.transform,
@@ -331,6 +413,15 @@ public class MainMenuController : MonoBehaviour
         UpdateStatus();
     }
 
+    private void ConfigureLayout()
+    {
+        MenuUI.ConfigureVerticalLayout(
+            buttonContainer,
+            buttonSpacing,
+            horizontalPadding
+        );
+    }
+
     private void ResetSelection()
     {
         if (selectedItem == null)
@@ -398,38 +489,6 @@ public class MainMenuController : MonoBehaviour
 
     // MARK: - Layout
 
-    private void ConfigureLayout()
-    {
-        VerticalLayoutGroup layout =
-            buttonContainer.GetComponent<VerticalLayoutGroup>();
-
-        if (layout == null)
-        {
-            layout = buttonContainer.gameObject
-                .AddComponent<VerticalLayoutGroup>();
-        }
-
-        layout.spacing = buttonSpacing;
-
-        layout.padding = new RectOffset(
-            Mathf.RoundToInt(horizontalPadding),
-            Mathf.RoundToInt(horizontalPadding),
-            0,
-            0
-        );
-
-        layout.childAlignment =
-            TextAnchor.UpperCenter;
-
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-
-        layout.childForceExpandWidth = true;
-        layout.childForceExpandHeight = false;
-
-        layout.reverseArrangement = false;
-    }
-
     private void RefreshLayout()
     {
         lastContainerSize = buttonContainer.rect.size;
@@ -439,8 +498,7 @@ public class MainMenuController : MonoBehaviour
 
         float height = buttonHeight;
 
-        if (responsiveLayout &&
-            lastContainerSize.y > 0f)
+        if (responsiveLayout && lastContainerSize.y > 0f)
         {
             int dividerCount = showDividers
                 ? menuItems.Count - 1
@@ -449,15 +507,22 @@ public class MainMenuController : MonoBehaviour
             int childCount =
                 menuItems.Count + dividerCount;
 
-            float extras =
-                dividerCount * dividerHeight +
-                Mathf.Max(0, childCount - 1) *
-                buttonSpacing;
+            float extras = dividerCount * dividerHeight;
+
+            if (backButton != null)
+            {
+                extras += backButtonHeight;
+                extras += backButtonSpacing;
+                childCount += 2;
+            }
+
+            extras += Mathf.Max(0, childCount - 1)
+                * buttonSpacing;
 
             height = Mathf.Max(
                 1f,
-                (lastContainerSize.y - extras) /
-                menuItems.Count
+                (lastContainerSize.y - extras)
+                    / menuItems.Count
             );
         }
 
@@ -467,36 +532,23 @@ public class MainMenuController : MonoBehaviour
             item.layout.preferredHeight = height;
         }
 
+        if (backButton != null)
+        {
+            MenuUI.SetFixedHeight(
+                backButton.gameObject,
+                backButtonHeight
+            );
+        }
+
         LayoutRebuilder.ForceRebuildLayoutImmediate(
             buttonContainer
         );
     }
 
+
     private void CreateDivider()
     {
-        GameObject divider = new GameObject(
-            "Divider",
-            typeof(RectTransform),
-            typeof(Image),
-            typeof(LayoutElement)
-        );
-
-        divider.transform.SetParent(
-            buttonContainer,
-            false
-        );
-
-        Image image = divider.GetComponent<Image>();
-
-        image.color = dividerColor;
-        image.raycastTarget = false;
-
-        LayoutElement layout =
-            divider.GetComponent<LayoutElement>();
-
-        layout.minHeight = dividerHeight;
-        layout.preferredHeight = dividerHeight;
-        layout.flexibleHeight = 0f;
+        MenuUI.CreateDivider(buttonContainer, "Divider", dividerColor, dividerHeight);
     }
 
     // MARK: - Update
@@ -541,6 +593,11 @@ public class MainMenuController : MonoBehaviour
     }
 
     // MARK: - Navigation
+
+    public void Back()
+    {
+        LoadScene(startScene);
+    }
 
     public void Play()
     {
@@ -604,6 +661,9 @@ public class MainMenuController : MonoBehaviour
 
         foreach (MenuItem item in menuItems)
             item.button.interactable = false;
+
+        if (backButton != null)
+            backButton.interactable = false;
 
         if (statusText != null)
             statusText.text = "LOADING...";
