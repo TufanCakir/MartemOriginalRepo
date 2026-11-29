@@ -1,7 +1,9 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using System.Collections;
+using System.Collections.Generic;
 
 public enum CombatMode
 {
@@ -9,17 +11,57 @@ public enum CombatMode
     Auto
 }
 
+[System.Serializable]
+public class AttackData
+{
+    public string attackName;
+
+    [Min(0)]
+    public int animationIndex;
+
+    [Min(0f)]
+    public float damage = 10f;
+
+    [Min(0.1f)]
+    public float range = 1.2f;
+}
+
 [RequireComponent(typeof(Animator))]
+[RequireComponent(typeof(FighterHealth))]
 public class FighterController : MonoBehaviour
 {
+    [Header("Attack Settings")]
+    [SerializeField] private AttackData[] attacks;
+
+    [Header("Input Buffer")]
+    [SerializeField, Range(1, 5)]
+    private int maxBufferedAttacks = 2;
+
+    [SerializeField, Min(0.01f)]
+    private float attackBufferDuration = 0.75f;
+
+    [SerializeField]
+    private bool useScreenInput = true;
+
     [Header("Damage Settings")]
-    [SerializeField] private float attackPower = 1f;
-    [SerializeField] private float damageVariation = 0.25f;
-    [SerializeField] private float criticalChance = 0.15f;
-    [SerializeField] private float criticalMultiplier = 2f;
+    [SerializeField, Min(0f)]
+    private float attackPower = 1f;
+
+    [SerializeField, Range(0f, 1f)]
+    private float damageVariation = 0.25f;
+
+    [SerializeField, Range(0f, 1f)]
+    private float criticalChance = 0.15f;
+
+    [SerializeField, Min(1f)]
+    private float criticalMultiplier = 2f;
+
     [Header("Collision Settings")]
     [SerializeField, Min(0.1f)]
     private float minimumDistance = 1.2f;
+
+    [SerializeField, Min(0f)]
+    private float hitTolerance = 0.15f;
 
     [Header("Arena Bounds")]
     [SerializeField] private float minX = -2f;
@@ -27,92 +69,207 @@ public class FighterController : MonoBehaviour
 
     [Header("Movement Settings")]
     [SerializeField] private Transform opponent;
-    [SerializeField, Min(0.1f)] private float moveSpeed = 3.5f;
-    [SerializeField] private float rotationSpeed = 15f;
 
-    [Header("Attack Settings")]
-    [SerializeField] private float attackRange = 1f;
-    [SerializeField] private float attack2Range = 1.2f;
+    [SerializeField, Min(0.1f)]
+    private float moveSpeed = 5f;
+
+    [SerializeField, Min(0f)]
+    private float rotationSpeed = 25f;
 
     [Header("Combat Settings")]
-    [SerializeField] private CombatMode combatMode = CombatMode.Manual;
-    [SerializeField] private float attackInterval = 2.5f;
+    [SerializeField]
+    private CombatMode combatMode = CombatMode.Manual;
+
+    [SerializeField, Min(0.1f)]
+    private float attackInterval = 1f;
+
+    [Header("Animator Settings")]
+    [SerializeField]
+    private string idleState = "Mma Idle";
 
     private Animator animator;
+    private FighterHealth ownHealth;
+    private FighterHealth enemyHealth;
+
+    private AttackData currentAttack;
+
     private bool isAttacking;
+    private bool damageDealt;
+
     private float timer;
+
+    private float powerMultiplier = 1f;
+    private float movementMultiplier = 1f;
+
+    private int idleHash;
+
+    private readonly Queue<float> bufferedAttacks = new();
+    private readonly List<RaycastResult> uiHits = new();
 
     private static readonly int AttackHash =
         Animator.StringToHash("Attack");
 
-    private static readonly int Attack2Hash =
-        Animator.StringToHash("Attack2");
+    private static readonly int AttackIndexHash =
+        Animator.StringToHash("AttackIndex");
 
     private static readonly int IsMovingHash =
         Animator.StringToHash("IsMoving");
 
+    public bool IsAttacking => isAttacking;
+    public CombatMode Mode => combatMode;
+
+    public bool CanFight =>
+        opponent != null &&
+        opponent != transform &&
+        ownHealth != null &&
+        enemyHealth != null &&
+        !ownHealth.IsDead &&
+        !enemyHealth.IsDead;
+
     private void Awake()
     {
         animator = GetComponent<Animator>();
+        ownHealth = GetComponent<FighterHealth>();
+
+        idleHash = Animator.StringToHash(idleState);
+
         animator.applyRootMotion = false;
 
         ResetAnimator();
     }
 
+    private void Start()
+    {
+        CacheOpponent();
+    }
+
     private void Update()
     {
-        if (opponent == null)
+        if (!CanFight)
+        {
+            if (isAttacking || bufferedAttacks.Count > 0)
+                CancelAttack();
+
             return;
+        }
 
         if (!isAttacking)
             FaceOpponent();
 
         switch (combatMode)
         {
-            case CombatMode.Auto:
-                UpdateAutoMode();
-                break;
-
             case CombatMode.Manual:
                 UpdateManualMode();
                 break;
+
+            case CombatMode.Auto:
+                UpdateAutoMode();
+                break;
         }
     }
 
-    public void DealDamage(float baseDamage)
+    // MARK: - Opponent
+
+    public void SetOpponent(Transform newOpponent)
     {
-        if (opponent == null || opponent == transform)
-            return;
+        CancelAttack();
 
-        FighterHealth ownHealth = GetComponent<FighterHealth>();
-        FighterHealth enemyHealth = opponent.GetComponent<FighterHealth>();
+        opponent = newOpponent;
 
-        if (ownHealth == null || ownHealth.IsDead)
-            return;
+        CacheOpponent();
+    }
 
-        if (enemyHealth == null || enemyHealth.IsDead)
-            return;
+    private void CacheOpponent()
+    {
+        enemyHealth = opponent != null
+            ? opponent.GetComponent<FighterHealth>()
+            : null;
 
-        float variation = Random.Range(
-            1f - damageVariation,
-            1f + damageVariation
-        );
+        if (opponent == null || opponent == transform || enemyHealth == null)
+            Debug.LogError($"{name}: Assign a different opponent with FighterHealth.", this);
+    }
 
-        float damage = baseDamage * attackPower * variation;
+    // MARK: - Input
 
-        bool isCritical = Random.value < criticalChance;
-
-        if (isCritical)
+    private void UpdateManualMode()
+    {
+        if (useScreenInput)
         {
-            damage *= criticalMultiplier;
+            bool tapped =
+                Touchscreen.current?.primaryTouch.press
+                    .wasPressedThisFrame == true;
+
+            bool clicked =
+                Mouse.current?.leftButton
+                    .wasPressedThisFrame == true;
+
+            Vector2 position = tapped
+                ? Touchscreen.current.primaryTouch.position.ReadValue()
+                : clicked ? Mouse.current.position.ReadValue() : Vector2.zero;
+
+            if ((tapped || clicked) && !IsOverControl(position))
+                ManualAttack();
         }
 
-        damage = Mathf.Round(damage);
+        RemoveExpiredInputs();
 
-        enemyHealth.TakeDamage(damage);
+        if (bufferedAttacks.Count == 0)
+            return;
 
-        Debug.Log($"{name}: {damage} DMG | Critical: {isCritical}");
+        if (!CanStartAttack())
+            return;
+
+        bufferedAttacks.Dequeue();
+
+        Attack();
     }
+
+    public void ManualAttack()
+    {
+        if (combatMode != CombatMode.Manual || !CanFight)
+            return;
+
+        RemoveExpiredInputs();
+
+        if (bufferedAttacks.Count >= Mathf.Max(1, maxBufferedAttacks))
+            bufferedAttacks.Dequeue();
+
+        bufferedAttacks.Enqueue(Time.time);
+    }
+
+    private bool IsOverControl(Vector2 position)
+    {
+        if (EventSystem.current == null)
+            return false;
+
+        PointerEventData pointer = new PointerEventData(EventSystem.current) { position = position };
+        uiHits.Clear();
+        EventSystem.current.RaycastAll(pointer, uiHits);
+        foreach (RaycastResult hit in uiHits)
+        {
+            if (hit.gameObject.GetComponentInParent<Selectable>() != null)
+                return true;
+        }
+        return false;
+    }
+
+    private void RemoveExpiredInputs()
+    {
+        if (isAttacking)
+            return;
+
+        while (bufferedAttacks.Count > 0)
+        {
+            float age = Time.time - bufferedAttacks.Peek();
+
+            if (age <= attackBufferDuration)
+                break;
+
+            bufferedAttacks.Dequeue();
+        }
+    }
+
+    // MARK: - Auto Combat
 
     private void UpdateAutoMode()
     {
@@ -125,115 +282,194 @@ public class FighterController : MonoBehaviour
             Attack();
     }
 
-    private void UpdateManualMode()
+    // MARK: - Attack
+
+    private bool CanStartAttack()
     {
-        bool tapped =
-            Touchscreen.current?.primaryTouch.press
-                .wasPressedThisFrame == true;
-
-        bool clicked =
-            Mouse.current?.leftButton
-                .wasPressedThisFrame == true;
-
-        if (tapped || clicked)
-            ManualAttack();
-    }
-
-    public void ManualAttack()
-    {
-        if (combatMode == CombatMode.Manual)
-            Attack();
+        return CanFight &&
+               !isAttacking &&
+               IsIdle() &&
+               !animator.IsInTransition(0);
     }
 
     private void Attack()
     {
-        if (isAttacking || opponent == null)
+        if (!CanStartAttack())
             return;
 
-        if (animator.IsInTransition(0) || !IsIdle())
-            return;
+        if (attacks == null || attacks.Length == 0)
+        {
+            Debug.LogWarning(
+                $"{name}: No attacks configured.",
+                this
+            );
 
-        StartCoroutine(PerformAttack());
+            timer = 0f;
+            return;
+        }
+
+        AttackData attack =
+            attacks[Random.Range(0, attacks.Length)];
+
+        if (attack == null)
+        {
+            Debug.LogWarning($"{name}: Selected attack is not configured.", this);
+            timer = 0f;
+            return;
+        }
+
+        StartCoroutine(PerformAttack(attack));
     }
 
-    private IEnumerator PerformAttack()
+    private IEnumerator PerformAttack(AttackData attack)
     {
         isAttacking = true;
+        damageDealt = false;
+
+        currentAttack = attack;
         timer = 0f;
 
-        int attackIndex = Random.Range(0, 2);
-
-        float range = attackIndex == 0
-            ? attackRange
-            : attack2Range;
-
-        range = Mathf.Max(0.1f, range);
-
-        // Run towards opponent
-        yield return MoveToOpponent(range);
-
-        if (opponent == null)
-        {
-            FinishAttack();
-            yield break;
-        }
-
-        // Wait for run animation to return to idle
-        float timeout = 2f;
-
-        while ((!IsIdle() || animator.IsInTransition(0))
-               && timeout > 0f)
-        {
-            timeout -= Time.deltaTime;
-            yield return null;
-        }
-
-        if (!IsIdle() || animator.IsInTransition(0))
-        {
-            FinishAttack();
-            yield break;
-        }
-
-        FaceOpponent();
-
-        animator.ResetTrigger(AttackHash);
-        animator.ResetTrigger(Attack2Hash);
-
-        // Play random kick
-        animator.SetTrigger(
-            attackIndex == 0
-                ? AttackHash
-                : Attack2Hash
+        float range = Mathf.Max(
+            attack.range,
+            minimumDistance
         );
 
-        // Wait for attack to start
+        if (GetOpponentDistance() > range + 0.01f)
+            yield return MoveToOpponent(range);
+
+        if (!CanFight ||
+            GetOpponentDistance() > range + hitTolerance)
+        {
+            FinishAttack();
+            yield break;
+        }
+
+        // Wait until movement animation has finished.
+
+        float timeout = 2f;
+
+        while (CanFight &&
+               (!IsIdle() || animator.IsInTransition(0)) &&
+               timeout > 0f)
+        {
+            timeout -= Time.deltaTime;
+            yield return null;
+        }
+
+        if (!CanFight ||
+            !IsIdle() ||
+            animator.IsInTransition(0) ||
+            GetOpponentDistance() > range + hitTolerance)
+        {
+            if (CanFight && timeout <= 0f)
+                Debug.LogWarning($"{name}: Animator did not return to idle.", this);
+            FinishAttack();
+            yield break;
+        }
+
+        FaceOpponent(true);
+
+        animator.ResetTrigger(AttackHash);
+
+        animator.SetInteger(
+            AttackIndexHash,
+            attack.animationIndex
+        );
+
+        animator.SetTrigger(AttackHash);
+
+        // Wait for attack animation to start.
+
         timeout = 2f;
 
-        while (IsIdle() && timeout > 0f)
+        while (CanFight && IsIdle() && timeout > 0f)
         {
             timeout -= Time.deltaTime;
             yield return null;
         }
 
-        // Wait for attack to finish
+        if (!CanFight || IsIdle())
+        {
+            if (CanFight)
+                Debug.LogWarning($"{name}: Attack animation did not start. Check AttackIndex and animator transitions.", this);
+            FinishAttack();
+            yield break;
+        }
+
+        // Wait for attack animation to finish.
+
         timeout = 10f;
 
-        while ((!IsIdle() || animator.IsInTransition(0))
-               && timeout > 0f)
+        while (CanFight &&
+               (!IsIdle() || animator.IsInTransition(0)) &&
+               timeout > 0f)
         {
             timeout -= Time.deltaTime;
             yield return null;
         }
+
+        if (CanFight && timeout <= 0f)
+            Debug.LogWarning($"{name}: Attack animation did not finish.", this);
 
         FinishAttack();
     }
 
+    // MARK: - Damage
+
+    public void DealDamage()
+    {
+        if (!CanFight ||
+            !isAttacking ||
+            damageDealt ||
+            currentAttack == null)
+            return;
+
+        damageDealt = true;
+
+        float range = Mathf.Max(
+            currentAttack.range,
+            minimumDistance
+        );
+
+        if (GetOpponentDistance() > range + hitTolerance)
+        {
+            Debug.Log($"{name}: Attack missed.");
+            return;
+        }
+
+        float variation = Random.Range(
+            1f - damageVariation,
+            1f + damageVariation
+        );
+
+        float damage =
+            currentAttack.damage *
+            attackPower *
+            powerMultiplier *
+            variation;
+
+        bool isCritical = Random.value < criticalChance;
+
+        if (isCritical)
+            damage *= criticalMultiplier;
+
+        damage = Mathf.Max(0f, Mathf.Round(damage));
+
+        enemyHealth.TakeDamage(damage);
+
+        Debug.Log(
+            $"{name} | {currentAttack.attackName} | " +
+            $"{damage} DMG | Critical: {isCritical}"
+        );
+    }
+
+    // MARK: - Movement
+
     private IEnumerator MoveToOpponent(float range)
     {
-        float stopDistance = Mathf.Max(range, minimumDistance);
         float timeout = 5f;
 
-        while (opponent != null && timeout > 0f)
+        while (CanFight && timeout > 0f)
         {
             Vector3 direction =
                 opponent.position - transform.position;
@@ -242,7 +478,7 @@ public class FighterController : MonoBehaviour
 
             float distance = direction.magnitude;
 
-            if (distance <= stopDistance + 0.01f)
+            if (distance <= range + 0.01f)
                 break;
 
             animator.SetBool(IsMovingHash, true);
@@ -251,14 +487,16 @@ public class FighterController : MonoBehaviour
 
             Vector3 targetPosition =
                 opponent.position -
-                direction.normalized * stopDistance;
+                direction.normalized * range;
 
             targetPosition.y = transform.position.y;
 
             Vector3 nextPosition = Vector3.MoveTowards(
                 transform.position,
                 targetPosition,
-                moveSpeed * Time.deltaTime
+                moveSpeed *
+                movementMultiplier *
+                Time.deltaTime
             );
 
             nextPosition.x = Mathf.Clamp(
@@ -277,7 +515,20 @@ public class FighterController : MonoBehaviour
         animator.SetBool(IsMovingHash, false);
     }
 
-    private void FaceOpponent()
+    private float GetOpponentDistance()
+    {
+        if (opponent == null)
+            return float.PositiveInfinity;
+
+        Vector3 direction =
+            opponent.position - transform.position;
+
+        direction.y = 0f;
+
+        return direction.magnitude;
+    }
+
+    private void FaceOpponent(bool instant = false)
     {
         if (opponent == null)
             return;
@@ -293,54 +544,122 @@ public class FighterController : MonoBehaviour
         Quaternion targetRotation =
             Quaternion.LookRotation(direction);
 
-        transform.rotation = Quaternion.Slerp(
-            transform.rotation,
-            targetRotation,
-            rotationSpeed * Time.deltaTime
+        transform.rotation = instant
+            ? targetRotation
+            : Quaternion.Slerp(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
+    }
+
+    // MARK: - Combat Modifiers
+
+    public void SetCombatModifiers(
+        float power,
+        float animationSpeed,
+        float movementSpeed
+    )
+    {
+        powerMultiplier = Mathf.Max(0f, power);
+
+        movementMultiplier = Mathf.Max(
+            0.1f,
+            movementSpeed
+        );
+
+        animator.speed = Mathf.Max(
+            0.1f,
+            animationSpeed
         );
     }
 
-    private bool IsIdle()
+    public void ResetCombatModifiers()
     {
-        return animator
-            .GetCurrentAnimatorStateInfo(0)
-            .IsName("Mma Idle");
+        SetCombatModifiers(1f, 1f, 1f);
     }
 
-    private void FinishAttack()
-    {
-        ResetAnimator();
-        isAttacking = false;
-        timer = 0f;
-    }
-
-    private void ResetAnimator()
-    {
-        animator.SetBool(IsMovingHash, false);
-        animator.ResetTrigger(AttackHash);
-        animator.ResetTrigger(Attack2Hash);
-    }
+    // MARK: - Combat Mode
 
     public void SetAutoMode()
     {
         combatMode = CombatMode.Auto;
+
+        bufferedAttacks.Clear();
         timer = 0f;
     }
 
     public void SetManualMode()
     {
         combatMode = CombatMode.Manual;
+
+        bufferedAttacks.Clear();
         timer = 0f;
+    }
+
+    // MARK: - Animator
+
+    private bool IsIdle()
+    {
+        return animator
+            .GetCurrentAnimatorStateInfo(0)
+            .shortNameHash == idleHash;
+    }
+
+    private void ResetAnimator()
+    {
+        if (animator == null)
+            return;
+
+        animator.SetBool(IsMovingHash, false);
+        animator.ResetTrigger(AttackHash);
+    }
+
+    private void FinishAttack()
+    {
+        ResetAnimator();
+
+        currentAttack = null;
+
+        isAttacking = false;
+        damageDealt = false;
+
+        timer = 0f;
+
+        // Inputs entered during an attack get a fresh buffer window at recovery.
+        int count = bufferedAttacks.Count;
+        for (int i = 0; i < count; i++)
+        {
+            bufferedAttacks.Dequeue();
+            bufferedAttacks.Enqueue(Time.time);
+        }
+    }
+
+    public void CancelAttack()
+    {
+        StopAllCoroutines();
+
+        bufferedAttacks.Clear();
+
+        FinishAttack();
+    }
+
+    public void ResetForRound()
+    {
+        CancelAttack();
+
+        CacheOpponent();
+
+        animator.Rebind();
+        animator.Update(0f);
+
+        ResetAnimator();
+
+        FaceOpponent(true);
     }
 
     private void OnDisable()
     {
-        StopAllCoroutines();
-
-        if (animator != null)
-            ResetAnimator();
-
-        isAttacking = false;
-        timer = 0f;
+        CancelAttack();
     }
 }

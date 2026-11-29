@@ -48,7 +48,7 @@ ModelImporter:
       loopBlendOrientation: 1
       loopBlendPositionY: 1
       loopBlendPositionXZ: 0
-      keepOriginalOrientation: 1
+      keepOriginalOrientation: 0
       keepOriginalPositionY: 1
       keepOriginalPositionXZ: 1
       heightFromFeet: 0
@@ -56,11 +56,11 @@ ModelImporter:
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
       curves: []
       events:
-      - time: 0.29225352
+      - time: 0.39080435
         functionName: DealDamage
         data: 
         objectReferenceParameter: {instanceID: 0}
-        floatParameter: 10
+        floatParameter: 0
         intParameter: 0
         messageOptions: 0
       transformMask: []

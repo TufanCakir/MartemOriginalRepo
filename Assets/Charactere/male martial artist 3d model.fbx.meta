@@ -8,7 +8,7 @@ ModelImporter:
       type: UnityEngine:Texture2D
       assembly: UnityEngine.CoreModule
       name: tripo_rgb_ef3a0ea3-c1b7-4ca1-8480-254261cf027f
-    second: {fileID: 2800000, guid: 39d57f1ef13ef4a0d8a7f43b8b1882a0, type: 3}
+    second: {fileID: 2800000, guid: 2370d7269b7d545cf8a9e39c6144f841, type: 3}
   materials:
     materialImportMode: 2
     materialName: 0
